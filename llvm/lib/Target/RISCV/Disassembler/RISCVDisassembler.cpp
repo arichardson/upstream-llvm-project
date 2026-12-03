@@ -658,6 +658,10 @@ static constexpr DecoderListEntry DecoderList16[]{
     {DecoderTableZcOverlap16,
      {},
      "ZcOverlap (16-bit Instructions overlapping with Zcf/Zcd)"},
+    // RVY instructions remapping Zca encodings (C.MV -> C.YMV)
+    {DecoderTableRVYOnly16,
+     {RISCV::FeatureStdExtY},
+     "RVY-only 16-bit instructions"},
     // Zcy instructions incompatible with Zcf/Zclsd (RV32) or Zcd/Zcm* (RV64)
     {DecoderTableZcy16,
      {RISCV::FeatureStdExtZcy},
