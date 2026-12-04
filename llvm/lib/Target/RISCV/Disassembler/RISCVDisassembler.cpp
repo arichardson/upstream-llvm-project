@@ -220,18 +220,24 @@ static DecodeStatus DecodeGPRPairCRegisterClass(MCInst &Inst, uint32_t RegNo,
   return DecodeGPRPairRegisterClass(Inst, RegNo + 8, Address, Decoder);
 }
 
-static DecodeStatus DecodeGPRS07RegisterClass(MCInst &Inst, uint32_t RegNo,
-                                              uint64_t Address,
-                                              const MCDisassembler *Decoder) {
+template <unsigned RegS0, unsigned RegS2>
+static DecodeStatus DecodeS07RegisterClass(MCInst &Inst, uint32_t RegNo,
+                                           uint64_t Address,
+                                           const MCDisassembler *Decoder) {
   // Only s0 and s1 exist on RVE, so sreg values above 1 are reserved.
   bool IsRVE = Decoder->getSubtargetInfo().hasFeature(RISCV::FeatureStdExtE);
   if (RegNo >= 8 || (IsRVE && RegNo > 1))
     return MCDisassembler::Fail;
 
-  MCRegister Reg = (RegNo < 2) ? (RegNo + RISCV::X8) : (RegNo - 2 + RISCV::X18);
+  MCRegister Reg = (RegNo < 2) ? (RegNo + RegS0) : (RegNo - 2 + RegS2);
   Inst.addOperand(MCOperand::createReg(Reg));
   return MCDisassembler::Success;
 }
+
+constexpr auto DecodeGPRS07RegisterClass =
+    DecodeS07RegisterClass<RISCV::X8, RISCV::X18>;
+constexpr auto DecodeYGPRS07RegisterClass =
+    DecodeS07RegisterClass<RISCV::X8_Y, RISCV::X18_Y>;
 
 template <unsigned RegisterClass, unsigned NumRegsInClass, unsigned LMul>
 static DecodeStatus DecodeVectorRegisterClass(MCInst &Inst, uint32_t RegNo,
@@ -495,16 +501,34 @@ static DecodeStatus decodeXqccmpRlistS0(MCInst &Inst, uint32_t Imm,
   return decodeZcmpRlist(Inst, Imm, Address, Decoder);
 }
 
-static DecodeStatus decodeMvsa01Rs2Operand(MCInst &Inst, uint32_t RegNo,
-                                           uint64_t Address,
-                                           const MCDisassembler *Decoder) {
+template <bool AllowRVY>
+static DecodeStatus decodeMvsa01Rs2OperandImpl(MCInst &Inst, uint32_t RegNo,
+                                               uint64_t Address,
+                                               const MCDisassembler *Decoder) {
+  bool IsRVY =
+      AllowRVY && Decoder->getSubtargetInfo().hasFeature(RISCV::FeatureStdExtY);
   const DecodeStatus Result =
-      DecodeGPRS07RegisterClass(Inst, RegNo, Address, Decoder);
+      IsRVY ? DecodeYGPRS07RegisterClass(Inst, RegNo, Address, Decoder)
+            : DecodeGPRS07RegisterClass(Inst, RegNo, Address, Decoder);
   if (Result != MCDisassembler::Success)
     return Result;
   if (Inst.getOperand(0).getReg() == Inst.getOperand(1).getReg())
     return MCDisassembler::Fail;
   return MCDisassembler::Success;
+}
+
+static DecodeStatus decodeMvsa01Rs2Operand(MCInst &Inst, uint32_t RegNo,
+                                           uint64_t Address,
+                                           const MCDisassembler *Decoder) {
+  return decodeMvsa01Rs2OperandImpl</*AllowRVY=*/true>(Inst, RegNo, Address,
+                                                       Decoder);
+}
+
+static DecodeStatus decodeQCMvsa01Rs2Operand(MCInst &Inst, uint32_t RegNo,
+                                             uint64_t Address,
+                                             const MCDisassembler *Decoder) {
+  return decodeMvsa01Rs2OperandImpl</*AllowRVY=*/false>(Inst, RegNo, Address,
+                                                        Decoder);
 }
 
 static DecodeStatus decodeYCSRSystemRegister(MCInst &Inst, uint64_t Imm,

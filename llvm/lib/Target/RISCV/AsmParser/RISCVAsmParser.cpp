@@ -2965,7 +2965,13 @@ ParseStatus RISCVAsmParser::parseZcmpStackAdj(OperandVector &Operands,
   unsigned RlistEncode = RegListOp->RegList.Encoding;
 
   assert(RlistEncode != RISCVZC::INVALID_RLIST);
-  unsigned StackAdjBase = RISCVZC::getStackAdjBase(RlistEncode, isRV64());
+  // Only standard Zcmp push/pop instructions double register slot width in RVY
+  // capability mode; vendor Xqccmp instructions keep XLEN-wide slots.
+  bool IsZcmp = static_cast<RISCVOperand *>(Operands[0].get())
+                    ->getToken()
+                    .starts_with("cm.");
+  unsigned StackAdjBase = RISCVZC::getStackAdjBase(
+      RlistEncode, isRV64(), IsZcmp && hasStdExtYCapMode());
   if (Negative != ExpectNegative || StackAdjustment % 16 != 0 ||
       StackAdjustment < StackAdjBase || (StackAdjustment - StackAdjBase) > 48) {
     int64_t Lower = StackAdjBase;

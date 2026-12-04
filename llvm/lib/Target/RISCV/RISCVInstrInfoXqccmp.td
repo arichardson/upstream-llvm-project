@@ -49,6 +49,11 @@ def reglist_s0 : RISCVOp<OtherVT> {
   string OperandType = "OPERAND_RLIST_S0";
 }
 
+def qc_mvsa01_rs2 : RegisterOperand<GPRS07> {
+  let DecoderMethod = "decodeQCMvsa01Rs2Operand";
+  let hasCompleteDecoder = false;
+}
+
 //===----------------------------------------------------------------------===//
 // Instruction Formats
 //===----------------------------------------------------------------------===//
@@ -85,7 +90,7 @@ def QC_CM_MVA01S : RVInst16CA<0b101011, 0b11, OPC_C2, (outs),
 
 let Uses = [X10, X11] in
 def QC_CM_MVSA01 : RVInst16CA<0b101011, 0b01, OPC_C2,
-                              (outs GPRS07:$rs1, mvsa01_rs2:$rs2),
+                              (outs GPRS07:$rs1, qc_mvsa01_rs2:$rs2),
                               (ins), "qc.cm.mvsa01", "$rs1, $rs2">,
                    Sched<[WriteIALU, WriteIALU, ReadIALU, ReadIALU]>;
 } // hasSideEffects = 0, mayLoad = 0, mayStore = 0

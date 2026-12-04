@@ -1,4 +1,5 @@
 # RUN: llvm-mc --verify -triple=riscv64 -mattr=zcmp -M no-aliases -show-encoding < %s
+# RUN: llvm-mc --verify -triple=riscv32 -mattr=+experimental-y,+zcmp -M no-aliases -show-encoding < %s
 
 cm.mvsa01 a1, a2 # expected-error:11 {{register must be GPR from s0 to s7 (x8, x9 or x18-x23)}}
 

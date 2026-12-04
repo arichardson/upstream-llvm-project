@@ -954,7 +954,8 @@ inline static unsigned encodeRegListNumRegs(unsigned NumRegs) {
   return RLISTENCODE::RA + (NumRegs - 1);
 }
 
-inline static unsigned getStackAdjBase(unsigned RlistVal, bool IsRV64) {
+inline static unsigned getStackAdjBase(unsigned RlistVal, bool IsRV64,
+                                       bool IsRVYCapMode = false) {
   assert(RlistVal >= RLISTENCODE::RA && RlistVal <= RLISTENCODE::RA_S0_S11 &&
          "Invalid Rlist");
   unsigned NumRegs = (RlistVal - RLISTENCODE::RA) + 1;
@@ -962,7 +963,10 @@ inline static unsigned getStackAdjBase(unsigned RlistVal, bool IsRV64) {
   if (RlistVal == RLISTENCODE::RA_S0_S11)
     ++NumRegs;
 
-  unsigned RegSize = IsRV64 ? 8 : 4;
+  // Each register slot is XLEN/8 bytes in integer mode and YLEN/8 bytes in
+  // capability mode (4 bytes on RV32I, 8 bytes on RV64I and RV32Y, 16 bytes
+  // on RV64Y).
+  unsigned RegSize = (IsRV64 ? 8 : 4) * (IsRVYCapMode ? 2 : 1);
   return alignTo(NumRegs * RegSize, 16);
 }
 
