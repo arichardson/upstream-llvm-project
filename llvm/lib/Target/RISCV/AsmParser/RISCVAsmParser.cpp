@@ -59,6 +59,8 @@ struct RISCVOperand;
 
 struct ParserOptionsSet {
   bool IsPicEnabled;
+  // Extensions suspended by switching between capability and RVI pointer modes.
+  FeatureBitset RemovedByModeSwitch;
 };
 
 class RISCVAsmParser : public MCTargetAsmParser {
@@ -278,7 +280,34 @@ class RISCVAsmParser : public MCTargetAsmParser {
       setAvailableFeatures(
           ComputeAvailableFeatures(STI.ToggleFeature(FeatureString)));
     }
+    // Don't restore explicitly disabled extensions (or extensions that depend
+    // on them) when switching pointer modes.
+    if (ParserOptions.RemovedByModeSwitch.any()) {
+      ParserOptions.RemovedByModeSwitch.reset(Feature);
+      if (Feature == RISCV::FeatureStdExtC) {
+        ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZcd);
+        ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZcf);
+        ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZcy);
+      } else if (Feature == RISCV::FeatureStdExtZce) {
+        if (!getSTI().hasFeature(RISCV::FeatureStdExtC))
+          ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZcf);
+        if (isRV64()) {
+          ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZcmp);
+          ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZcmt);
+        }
+      } else if (Feature == RISCV::FeatureStdExtZcf ||
+                 Feature == RISCV::FeatureStdExtZcmp ||
+                 Feature == RISCV::FeatureStdExtZcmt) {
+        ParserOptions.RemovedByModeSwitch.reset(RISCV::FeatureStdExtZce);
+      }
+      for (const auto &F : getSTI().getAllProcessorFeatures())
+        if (F.Implies.test(Feature))
+          ParserOptions.RemovedByModeSwitch.reset(F.Value);
+    }
   }
+
+  /// Switch pointer mode as done by `.option arch, +/-y` and ymodeswy/ymodeswi.
+  ParseStatus setRVYCapMode(bool Enable, SMLoc Loc, bool UpdateStreamer = true);
 
   void pushFeatureBits() {
     assert(FeatureBitStack.size() == ParserOptionsStack.size() &&
@@ -3053,6 +3082,7 @@ ParseStatus RISCVAsmParser::parseDirective(AsmToken DirectiveID) {
 
 bool RISCVAsmParser::resetToArch(StringRef Arch, SMLoc Loc, std::string &Result,
                                  bool FromOptionDirective) {
+  ParserOptions.RemovedByModeSwitch = FeatureBitset();
   auto ParseResult = llvm::RISCVISAInfo::parseArchString(
       Arch, /*EnableExperimentalExtension=*/true,
       /*ExperimentalExtensionVersionCheck=*/true);
@@ -3096,6 +3126,65 @@ bool RISCVAsmParser::resetToArch(StringRef Arch, SMLoc Loc, std::string &Result,
   return false;
 }
 
+ParseStatus RISCVAsmParser::setRVYCapMode(bool Enable, SMLoc Loc,
+                                          bool UpdateStreamer) {
+  if (getSTI().hasFeature(RISCV::FeatureStdExtY) == Enable)
+    return ParseStatus::Success;
+
+  FeatureBitset OldFeatureBits = getSTI().getFeatureBits();
+  FeatureBitset FeatureBits = OldFeatureBits;
+  FeatureBitset Removed;
+  if (Enable) {
+    FeatureBits |= ParserOptions.RemovedByModeSwitch;
+    FeatureBits.set(RISCV::FeatureStdExtY);
+    // Zcy reuses the encodings of Zcf/Zclsd (RV32) and Zcd (RV64, which also
+    // overlaps with Zcmp/Zcmt and thus RVI Zce), so those need to be implicitly
+    // disabled when Zcy (or C/Zce, which imply Zcy) is enabled.
+    // Note: we only do this for standard extensions, if any of the xqc* ones
+    // are enabled when ymodesw is executed we emit an error instead.
+    FeatureBitset Incompatible;
+    if (FeatureBits[RISCV::FeatureStdExtZcy] ||
+        FeatureBits[RISCV::FeatureStdExtC] ||
+        FeatureBits[RISCV::FeatureStdExtZce]) {
+      FeatureBits.set(RISCV::FeatureStdExtZcy);
+      Incompatible =
+          isRV64() ? FeatureBitset(
+                         {RISCV::FeatureStdExtZcd, RISCV::FeatureStdExtZce,
+                          RISCV::FeatureStdExtZcmp, RISCV::FeatureStdExtZcmt})
+                   : FeatureBitset(
+                         {RISCV::FeatureStdExtZcf, RISCV::FeatureStdExtZclsd});
+    }
+    Removed = FeatureBits & Incompatible;
+    FeatureBits &= ~Incompatible;
+  } else {
+    if (FeatureBits[RISCV::FeatureStdExtZcy]) {
+      Removed.set(RISCV::FeatureStdExtZcy);
+      FeatureBits.reset(RISCV::FeatureStdExtZcy);
+    }
+    // On RV64Y, Zce is Zca+Zcb+Zcy (without Zcmp/Zcmt), so clear it before
+    // recomputing RVI implications (if RVI Zce was suspended on entry, it is
+    // restored from RemovedByModeSwitch below).
+    if (isRV64())
+      FeatureBits.reset(RISCV::FeatureStdExtZce);
+    FeatureBits.reset(RISCV::FeatureStdExtY);
+    FeatureBits |= ParserOptions.RemovedByModeSwitch;
+  }
+  MCSubtargetInfo &STI = copySTI();
+  STI.setFeatureBits(FeatureBits);
+  RISCV::updateCZceFeatureImplications(STI);
+
+  auto ISAInfo = RISCVFeatures::parseFeatureBits(STI);
+  if (!ISAInfo) {
+    STI.setFeatureBits(OldFeatureBits);
+    return Error(Loc, toString(ISAInfo.takeError()));
+  }
+  setAvailableFeatures(ComputeAvailableFeatures(STI.getFeatureBits()));
+  ParserOptions.RemovedByModeSwitch = Removed;
+  if (UpdateStreamer)
+    getTargetStreamer().setArchString((*ISAInfo)->toString());
+  return ParseStatus::Success;
+}
+
 bool RISCVAsmParser::parseDirectiveOption() {
   MCAsmParser &Parser = getParser();
   // Get the option token.
@@ -3129,66 +3218,92 @@ bool RISCVAsmParser::parseDirectiveOption() {
   }
 
   if (Option == "arch") {
+    FeatureBitset OrigFeatureBits = getSTI().getFeatureBits();
+    FeatureBitset OrigRemovedByModeSwitch = ParserOptions.RemovedByModeSwitch;
+    auto Rollback = [&]() {
+      copySTI().setFeatureBits(OrigFeatureBits);
+      setAvailableFeatures(ComputeAvailableFeatures(OrigFeatureBits));
+      ParserOptions.RemovedByModeSwitch = OrigRemovedByModeSwitch;
+    };
+    SMLoc LastLoc = Tok.getLoc();
     SmallVector<RISCVOptionArchArg> Args;
     do {
-      if (Parser.parseComma())
+      if (Parser.parseComma()) {
+        Rollback();
         return true;
+      }
 
       RISCVOptionArchArgType Type;
       if (parseOptionalToken(AsmToken::Plus))
         Type = RISCVOptionArchArgType::Plus;
       else if (parseOptionalToken(AsmToken::Minus))
         Type = RISCVOptionArchArgType::Minus;
-      else if (!Args.empty())
+      else if (!Args.empty()) {
+        Rollback();
         return Error(Parser.getTok().getLoc(),
                      "unexpected token, expected + or -");
-      else
+      } else
         Type = RISCVOptionArchArgType::Full;
 
-      if (Parser.getTok().isNot(AsmToken::Identifier))
+      if (Parser.getTok().isNot(AsmToken::Identifier)) {
+        Rollback();
         return Error(Parser.getTok().getLoc(),
                      "unexpected token, expected identifier");
+      }
 
       StringRef Arch = Parser.getTok().getString();
       SMLoc Loc = Parser.getTok().getLoc();
+      LastLoc = Loc;
       Parser.Lex();
 
       if (Type == RISCVOptionArchArgType::Full) {
         std::string Result;
-        if (resetToArch(Arch, Loc, Result, true))
+        if (resetToArch(Arch, Loc, Result, true)) {
+          Rollback();
           return true;
+        }
 
         Args.emplace_back(Type, Result);
         break;
       }
 
-      if (isDigit(Arch.back()))
+      if (isDigit(Arch.back())) {
+        Rollback();
         return Error(
             Loc, "extension version number parsing not currently implemented");
+      }
 
       std::string Feature = RISCVISAInfo::getTargetFeatureForExtension(Arch);
       if (!enableExperimentalExtension() &&
-          StringRef(Feature).starts_with("experimental-"))
+          StringRef(Feature).starts_with("experimental-")) {
+        Rollback();
         return Error(Loc, "unexpected experimental extensions");
+      }
       const auto &AllFeatures = getSTI().getAllProcessorFeatures();
       auto Ext = llvm::lower_bound(AllFeatures, Feature);
-      if (Ext == std::end(AllFeatures) || StringRef(Ext->key()) != Feature)
+      if (Ext == std::end(AllFeatures) || StringRef(Ext->key()) != Feature) {
+        Rollback();
         return Error(Loc, "unknown extension feature");
-
-      if (Ext->Value == RISCV::FeatureStdExtY)
-        return Error(Loc, "passing '+y'/'-y' is not supported yet; specify a "
-                          "full arch string instead");
+      }
 
       Args.emplace_back(Type, Arch.str());
 
-      if (Type == RISCVOptionArchArgType::Plus) {
-        FeatureBitset OldFeatureBits = STI->getFeatureBits();
+      // Toggling 'y' also changes which compressed extensions are compatible.
+      if (Ext->Value == RISCV::FeatureStdExtY) {
+        if (setRVYCapMode(Type == RISCVOptionArchArgType::Plus, Loc,
+                          /*UpdateStreamer=*/false)
+                .isFailure()) {
+          Rollback();
+          return true;
+        }
+        continue;
+      }
 
+      if (Type == RISCVOptionArchArgType::Plus) {
         setFeatureBits(Ext->Value, Ext->key());
         auto ParseResult = RISCVFeatures::parseFeatureBits(*STI);
         if (!ParseResult) {
-          copySTI().setFeatureBits(OldFeatureBits);
-          setAvailableFeatures(ComputeAvailableFeatures(OldFeatureBits));
+          Rollback();
 
           std::string Buffer;
           raw_string_ostream OutputErrMsg(Buffer);
@@ -3205,24 +3320,31 @@ bool RISCVAsmParser::parseDirectiveOption() {
         // TODO: Make use of RISCVISAInfo to handle this
         for (auto &Feature : AllFeatures) {
           if (getSTI().hasFeature(Feature.Value) &&
-              Feature.Implies.test(Ext->Value))
+              Feature.Implies.test(Ext->Value)) {
+            Rollback();
             return Error(Loc, Twine("can't disable ") + Ext->key() +
                                   " extension; " + Feature.key() +
                                   " extension requires " + Ext->key() +
                                   " extension");
+          }
         }
 
         clearFeatureBits(Ext->Value, Ext->key());
       }
     } while (Parser.getTok().isNot(AsmToken::EndOfStatement));
 
-    if (Parser.parseEOL())
+    if (Parser.parseEOL()) {
+      Rollback();
       return true;
+    }
 
+    auto ParseResult = RISCVFeatures::parseFeatureBits(*STI);
+    if (!ParseResult) {
+      Rollback();
+      return Error(LastLoc, toString(ParseResult.takeError()));
+    }
     getTargetStreamer().emitDirectiveOptionArch(Args);
-
-    if (auto ParseResult = RISCVFeatures::parseFeatureBits(*STI))
-      getTargetStreamer().setArchString((*ParseResult)->toString());
+    getTargetStreamer().setArchString((*ParseResult)->toString());
     return false;
   }
 
@@ -3250,10 +3372,18 @@ bool RISCVAsmParser::parseDirectiveOption() {
     if (Parser.parseEOL())
       return true;
 
-    getTargetStreamer().emitDirectiveOptionRVC();
+    FeatureBitset OldFeatureBits = getSTI().getFeatureBits();
+    FeatureBitset OldRemovedByModeSwitch = ParserOptions.RemovedByModeSwitch;
     setFeatureBits(RISCV::FeatureStdExtC, "c");
-    if (auto ParseResult = RISCVFeatures::parseFeatureBits(*STI))
-      getTargetStreamer().setArchString((*ParseResult)->toString());
+    auto ParseResult = RISCVFeatures::parseFeatureBits(*STI);
+    if (!ParseResult) {
+      copySTI().setFeatureBits(OldFeatureBits);
+      setAvailableFeatures(ComputeAvailableFeatures(OldFeatureBits));
+      ParserOptions.RemovedByModeSwitch = OldRemovedByModeSwitch;
+      return Error(Tok.getLoc(), toString(ParseResult.takeError()));
+    }
+    getTargetStreamer().emitDirectiveOptionRVC();
+    getTargetStreamer().setArchString((*ParseResult)->toString());
     return false;
   }
 
@@ -3261,11 +3391,19 @@ bool RISCVAsmParser::parseDirectiveOption() {
     if (Parser.parseEOL())
       return true;
 
-    getTargetStreamer().emitDirectiveOptionNoRVC();
+    FeatureBitset OldFeatureBits = getSTI().getFeatureBits();
+    FeatureBitset OldRemovedByModeSwitch = ParserOptions.RemovedByModeSwitch;
     clearFeatureBits(RISCV::FeatureStdExtC, "c");
     clearFeatureBits(RISCV::FeatureStdExtZca, "zca");
-    if (auto ParseResult = RISCVFeatures::parseFeatureBits(*STI))
-      getTargetStreamer().setArchString((*ParseResult)->toString());
+    auto ParseResult = RISCVFeatures::parseFeatureBits(*STI);
+    if (!ParseResult) {
+      copySTI().setFeatureBits(OldFeatureBits);
+      setAvailableFeatures(ComputeAvailableFeatures(OldFeatureBits));
+      ParserOptions.RemovedByModeSwitch = OldRemovedByModeSwitch;
+      return Error(Tok.getLoc(), toString(ParseResult.takeError()));
+    }
+    getTargetStreamer().emitDirectiveOptionNoRVC();
+    getTargetStreamer().setArchString((*ParseResult)->toString());
     return false;
   }
 
@@ -4561,6 +4699,11 @@ bool RISCVAsmParser::processInstruction(MCInst &Inst, SMLoc IDLoc,
   }
 
   emitToStreamer(Out, Inst);
+  // ymodeswy/ymodeswi implicitly act like `.option arch, +y`/`-y`.
+  if (Inst.getOpcode() == RISCV::YMODESWI ||
+      Inst.getOpcode() == RISCV::YMODESWY)
+    return setRVYCapMode(Inst.getOpcode() == RISCV::YMODESWY, IDLoc)
+        .isFailure();
   return false;
 }
 
