@@ -1356,6 +1356,9 @@ def FeatureStdExtZcy
 def FeatureStdExtZyhybrid
     : RISCVExperimentalExtension<0, 911,
                                  "Hybrid Extension for RVI Compatibility">;
+def FeatureStdExtZylg
+    : RISCVExperimentalExtension<
+          0, 911, "CHERI 2-Level (Local/Global) Information Flow Control">;
 
 def HasYInstructions
     : Predicate<"Subtarget->hasYInstructions()">,

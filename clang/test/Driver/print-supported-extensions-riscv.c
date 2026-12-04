@@ -254,6 +254,7 @@
 // CHECK-NEXT:     zicfilp              1.0       'Zicfilp' (Landing pad)
 // CHECK-NEXT:     zilx                 0.1       'Zilx' (Indexed Integer Load Instructions)
 // CHECK-NEXT:     zyhybrid             0.911     'Zyhybrid' (Hybrid Extension for RVI Compatibility)
+// CHECK-NEXT:     zylg                 0.911     'Zylg' (CHERI 2-Level (Local/Global) Information Flow Control)
 // CHECK-NEXT:     zcy                  0.911     'Zcy' (Compressed Capability Load and Store Instructions)
 // CHECK-NEXT:     zvabd                0.9       'Zvabd' (Vector Absolute Difference)
 // CHECK-NEXT:     zvbc32e              0.7       'Zvbc32e' (Vector Carryless Multiplication with 32-bits elements)

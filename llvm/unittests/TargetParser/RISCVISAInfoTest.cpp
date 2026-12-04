@@ -978,6 +978,18 @@ TEST(ParseArchString, MissingDepency) {
                          .takeError()),
             "'xsfvfbfexp16e' requires 'zvfbfmin' or 'zvfbfa' extension to also "
             "be specified");
+
+  for (StringRef Input : {"rv32i_zylg0p911", "rv64i_zylg0p911"}) {
+    EXPECT_EQ(toString(RISCVISAInfo::parseArchString(Input, true).takeError()),
+              "'zylg' requires 'y' or 'zyhybrid' extension to also be "
+              "specified");
+  }
+  for (StringRef Input :
+       {"rv32y0p911_zylg0p911", "rv64y0p911_zylg0p911",
+        "rv32i_zyhybrid0p911_zylg0p911", "rv64i_zyhybrid0p911_zylg0p911"}) {
+    ASSERT_THAT_EXPECTED(RISCVISAInfo::parseArchString(Input, true),
+                         Succeeded());
+  }
 }
 
 TEST(ParseArchString, RejectsUnrecognizedProfileNames) {
@@ -1864,6 +1876,7 @@ Experimental extensions
     zicfilp              1.0       This is a long dummy description
     zilx                 0.1
     zyhybrid             0.911
+    zylg                 0.911
     zcy                  0.911
     zvabd                0.9
     zvbc32e              0.7
