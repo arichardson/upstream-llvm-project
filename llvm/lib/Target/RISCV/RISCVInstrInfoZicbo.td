@@ -35,9 +35,17 @@ class CBO_r<bits<12> optype, string opcodestr>
   let rd = 0b00000;
 }
 
+// In RVY capability mode, BasePtr rejects x0; mark the operand decoder as
+// incomplete so prefetch.* with rs1=x0 falls through to ORI (a valid HINT)
+// instead of decoding as <unknown>.
+def PrefetchBasePtr : MemOperand<BasePtrRegClass> {
+  let hasCompleteDecoder = 0;
+}
+
 let hasSideEffects = 0, mayLoad = 1, mayStore = 1 in
 class Prefetch_ri<bits<5> optype, string opcodestr>
-    : RVInstS<0b110, OPC_OP_IMM, (outs), (ins BasePtr:$rs1, simm12_lsb00000:$imm12),
+    : RVInstS<0b110, OPC_OP_IMM, (outs),
+              (ins PrefetchBasePtr:$rs1, simm12_lsb00000:$imm12),
               opcodestr, "${imm12}(${rs1})"> {
   let Inst{11-7} = 0b00000;
   let rs2 = optype;
