@@ -2,22 +2,22 @@
 /// since this is an always-trapping encoding that may be reused in the future:
 /// - Check that the assembler rejects zero reg base for capmode but allows it in integral pointer mode.
 /// - Check that the disassembler with +experimental-y decodes zero reg base as invalid instructions.
-// RUN: llvm-mc --triple=riscv32 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr --show-encoding < %s \
+// RUN: llvm-mc --triple=riscv32 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr,+h --show-encoding < %s \
 // RUN:   | FileCheck --check-prefixes=CHECK-ASM,CHECK %s
-// RUN: llvm-mc --triple=riscv32 --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr --verify %s
-// RUN: llvm-mc --filetype=obj --triple=riscv32 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr -o %t.rv32i.o < %s
-// RUN: llvm-objdump -M no-aliases --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr -d --no-print-imm-hex %t.rv32i.o \
+// RUN: llvm-mc --triple=riscv32 --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr,+h --verify %s
+// RUN: llvm-mc --filetype=obj --triple=riscv32 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr,+h -o %t.rv32i.o < %s
+// RUN: llvm-objdump -M no-aliases --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr,+h -d --no-print-imm-hex %t.rv32i.o \
 // RUN:   | FileCheck --check-prefix=CHECK %s
-// RUN: llvm-objdump -M no-aliases --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr -d --no-print-imm-hex %t.rv32i.o \
+// RUN: llvm-objdump -M no-aliases --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr,+h -d --no-print-imm-hex %t.rv32i.o \
 // RUN:   | FileCheck --check-prefix=CHECK-CAP-MODE-DISASM %s
 
-// RUN: llvm-mc --triple=riscv64 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr --show-encoding --defsym=RV64=1 < %s \
+// RUN: llvm-mc --triple=riscv64 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr,+h --show-encoding --defsym=RV64=1 < %s \
 // RUN:   | FileCheck --check-prefixes=CHECK-ASM,CHECK-ASM-64,CHECK,CHECK-64 %s
-// RUN: llvm-mc --triple=riscv64 --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr --defsym=RV64=1 --verify=expected,rv64 %s
-// RUN: llvm-mc --filetype=obj --triple=riscv64 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr --defsym=RV64=1 -o %t.rv64i.o < %s
-// RUN: llvm-objdump -M no-aliases --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr -d --no-print-imm-hex %t.rv64i.o \
+// RUN: llvm-mc --triple=riscv64 --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr,+h --defsym=RV64=1 --verify=expected,rv64 %s
+// RUN: llvm-mc --filetype=obj --triple=riscv64 --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr,+h --defsym=RV64=1 -o %t.rv64i.o < %s
+// RUN: llvm-objdump -M no-aliases --mattr=+experimental-zyhybrid,+a,+zabha,+zacas,+zalasr,+h -d --no-print-imm-hex %t.rv64i.o \
 // RUN:   | FileCheck --check-prefixes=CHECK,CHECK-64 %s
-// RUN: llvm-objdump -M no-aliases --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr -d --no-print-imm-hex %t.rv64i.o \
+// RUN: llvm-objdump -M no-aliases --mattr=+experimental-y,+a,+zabha,+zacas,+zalasr,+h -d --no-print-imm-hex %t.rv64i.o \
 // RUN:   | FileCheck --check-prefixes=CHECK-CAP-MODE-DISASM,CHECK-CAP-MODE-DISASM-64 %s
 
 // CHECK: lb	a0, 16(zero)
@@ -154,6 +154,30 @@ sh.rl a0, (zero) // expected-error:12 {{register must be a GPR excluding zero (x
 // CHECK-ASM-SAME: # encoding: [0x2f,0x20,0xa0,0x3a]
 // CHECK-CAP-MODE-DISASM-NEXT: 3aa0202f <unknown>
 sw.rl a0, (zero) // expected-error:12 {{register must be a GPR excluding zero (x0)}}
+// CHECK-NEXT: hlv.b	a0, (zero)
+// CHECK-ASM-SAME: # encoding: [0x73,0x45,0x00,0x60]
+// CHECK-CAP-MODE-DISASM-NEXT: 60004573 <unknown>
+hlv.b a0, (zero) // expected-error:12 {{register must be a GPR excluding zero (x0)}}
+// CHECK-NEXT: hlvx.hu	a0, (zero)
+// CHECK-ASM-SAME: # encoding: [0x73,0x45,0x30,0x64]
+// CHECK-CAP-MODE-DISASM-NEXT: 64304573 <unknown>
+hlvx.hu a0, (zero) // expected-error:14 {{register must be a GPR excluding zero (x0)}}
+// CHECK-NEXT: hlvx.wu	a0, (zero)
+// CHECK-ASM-SAME: # encoding: [0x73,0x45,0x30,0x68]
+// CHECK-CAP-MODE-DISASM-NEXT: 68304573 <unknown>
+hlvx.wu a0, (zero) // expected-error:14 {{register must be a GPR excluding zero (x0)}}
+// CHECK-NEXT: hsv.b	a0, (zero)
+// CHECK-ASM-SAME: # encoding: [0x73,0x40,0xa0,0x62]
+// CHECK-CAP-MODE-DISASM-NEXT: 62a04073 <unknown>
+hsv.b a0, (zero) // expected-error:12 {{register must be a GPR excluding zero (x0)}}
+// CHECK-NEXT: hlv.y	a0, (zero)
+// CHECK-ASM-SAME: # encoding: [0x73,0x45,0x00,0x70]
+// CHECK-CAP-MODE-DISASM-NEXT: 70004573 <unknown>
+hlv.y a0, (zero) // expected-error:12 {{register must be a GPR excluding zero (x0)}}
+// CHECK-NEXT: hsv.y	a0, (zero)
+// CHECK-ASM-SAME: # encoding: [0x73,0x40,0xa0,0x72]
+// CHECK-CAP-MODE-DISASM-NEXT: 72a04073 <unknown>
+hsv.y a0, (zero) // expected-error:12 {{register must be a GPR excluding zero (x0)}}
 .ifdef RV64
 // CHECK-64: lr.d	a0, (zero)
 // CHECK-ASM-64-SAME: # encoding: [0x2f,0x35,0x00,0x10]
