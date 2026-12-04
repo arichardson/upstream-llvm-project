@@ -253,6 +253,7 @@
 // CHECK-NEXT:     p                    0.21      'P' ('Base P' (Packed SIMD))
 // CHECK-NEXT:     zicfilp              1.0       'Zicfilp' (Landing pad)
 // CHECK-NEXT:     zilx                 0.1       'Zilx' (Indexed Integer Load Instructions)
+// CHECK-NEXT:     zybndsrdw            0.911     'Zybndsrdw' (CHERI Bounding to Representable Lengths)
 // CHECK-NEXT:     zyhybrid             0.911     'Zyhybrid' (Hybrid Extension for RVI Compatibility)
 // CHECK-NEXT:     zylg                 0.911     'Zylg' (CHERI 2-Level (Local/Global) Information Flow Control)
 // CHECK-NEXT:     zcy                  0.911     'Zcy' (Compressed Capability Load and Store Instructions)

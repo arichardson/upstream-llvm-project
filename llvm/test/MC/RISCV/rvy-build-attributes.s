@@ -51,6 +51,18 @@
 # RUN: llvm-mc %s -triple=riscv64 -filetype=asm -riscv-add-build-attributes \
 # RUN:   -mattr=+experimental-zyhybrid,+experimental-zylg | llvm-mc -triple=riscv64 -filetype=asm \
 # RUN:   | FileCheck %s --check-prefix=RV64I-ZYHYBRID-ZYLG
+# RUN: llvm-mc %s -triple=riscv32 -filetype=asm -riscv-add-build-attributes \
+# RUN:   -mattr=+experimental-y,+experimental-zybndsrdw | llvm-mc -triple=riscv32 -filetype=asm \
+# RUN:   | FileCheck %s --check-prefix=RV32Y-ZYBNDSRDW
+# RUN: llvm-mc %s -triple=riscv64 -filetype=asm -riscv-add-build-attributes \
+# RUN:   -mattr=+experimental-y,+experimental-zybndsrdw | llvm-mc -triple=riscv64 -filetype=asm \
+# RUN:   | FileCheck %s --check-prefix=RV64Y-ZYBNDSRDW
+# RUN: llvm-mc %s -triple=riscv32 -filetype=asm -riscv-add-build-attributes \
+# RUN:   -mattr=+experimental-zyhybrid,+experimental-zybndsrdw | llvm-mc -triple=riscv32 -filetype=asm \
+# RUN:   | FileCheck %s --check-prefix=RV32I-ZYHYBRID-ZYBNDSRDW
+# RUN: llvm-mc %s -triple=riscv64 -filetype=asm -riscv-add-build-attributes \
+# RUN:   -mattr=+experimental-zyhybrid,+experimental-zybndsrdw | llvm-mc -triple=riscv64 -filetype=asm \
+# RUN:   | FileCheck %s --check-prefix=RV64I-ZYHYBRID-ZYBNDSRDW
 
 ## RV64Y + D + C (or Zcy): y is enabled, so zcd is not implied; zca + zcy implies c.
 # RV64YDC: .attribute 5, "rv64y0p911_f2p2_d2p2_c2p0_zicsr2p0_zca1p0_zcy0p911"
@@ -87,3 +99,7 @@
 # RV64Y-ZYLG: .attribute 5, "rv64y0p911_zylg0p911"
 # RV32I-ZYHYBRID-ZYLG: .attribute 5, "rv32i2p1_zyhybrid0p911_zylg0p911"
 # RV64I-ZYHYBRID-ZYLG: .attribute 5, "rv64i2p1_zyhybrid0p911_zylg0p911"
+# RV32Y-ZYBNDSRDW: .attribute 5, "rv32y0p911_zybndsrdw0p911"
+# RV64Y-ZYBNDSRDW: .attribute 5, "rv64y0p911_zybndsrdw0p911"
+# RV32I-ZYHYBRID-ZYBNDSRDW: .attribute 5, "rv32i2p1_zybndsrdw0p911_zyhybrid0p911"
+# RV64I-ZYHYBRID-ZYBNDSRDW: .attribute 5, "rv64i2p1_zybndsrdw0p911_zyhybrid0p911"

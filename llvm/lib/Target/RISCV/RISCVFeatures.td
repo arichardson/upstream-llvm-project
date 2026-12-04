@@ -1353,6 +1353,9 @@ def FeatureStdExtZcy
     : RISCVExperimentalExtension<
           0, 911, "Compressed Capability Load and Store Instructions",
           [FeatureStdExtZca]>;
+def FeatureStdExtZybndsrdw
+    : RISCVExperimentalExtension<
+          0, 911, "CHERI Bounding to Representable Lengths">;
 def FeatureStdExtZyhybrid
     : RISCVExperimentalExtension<0, 911,
                                  "Hybrid Extension for RVI Compatibility">;
@@ -1370,6 +1373,10 @@ def HasStdExtZcy
       AssemblerPredicate<
           (all_of FeatureStdExtZcy),
           "'Zcy' (Compressed Capability Load and Store Instructions)">;
+def HasStdExtZybndsrdw
+    : Predicate<"Subtarget->hasStdExtZybndsrdw()">,
+      AssemblerPredicate<(all_of FeatureStdExtZybndsrdw),
+                         "'Zybndsrdw' (CHERI Bounding to Representable Lengths)">;
 def HasStdExtZyhybrid
     : Predicate<"Subtarget->hasStdExtZyhybrid()">,
       AssemblerPredicate<(all_of FeatureStdExtZyhybrid),

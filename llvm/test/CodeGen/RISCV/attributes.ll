@@ -343,6 +343,7 @@
 ; RUN: llc -mtriple=riscv64 -mattr=+sdtrig  %s -o - | FileCheck --check-prefix=RV64SDTRIG %s
 ; RUN: llc -mtriple=riscv64 -mattr=+experimental-p %s -o - | FileCheck --check-prefix=RV64P %s
 ; RUN: llc -mtriple=riscv64 -mattr=+experimental-zyhybrid -target-abi lp64 %s -o - | FileCheck --check-prefix=RV64I-ZYHYBRID %s
+; RUN: llc -mtriple=riscv64 -mattr=+experimental-zyhybrid,+experimental-zybndsrdw -target-abi lp64 %s -o - | FileCheck --check-prefix=RV64I-ZYHYBRID-ZYBNDSRDW %s
 ; RUN: llc -mtriple=riscv64 -mattr=+experimental-zyhybrid,+experimental-zylg -target-abi lp64 %s -o - | FileCheck --check-prefix=RV64I-ZYHYBRID-ZYLG %s
 ; RUN: llc -mtriple=riscv64 -mattr=+zibi %s -o - | FileCheck --check-prefix=RV64ZIBI %s
 ; RUN: llc -mtriple=riscv64 -mattr=+experimental-zilx %s -o - | FileCheck --check-prefix=RV64ZILX %s
@@ -713,6 +714,7 @@
 ; RV64SDTRIG: .attribute 5, "rv64i2p1_sdtrig1p0"
 ; RV64P: .attribute 5, "rv64i2p1_p0p21_zicsr2p0_zmmul1p0_zba1p0_zbb1p0"
 ; RV64I-ZYHYBRID: .attribute 5, "rv64i2p1_zyhybrid0p911"
+; RV64I-ZYHYBRID-ZYBNDSRDW: .attribute 5, "rv64i2p1_zybndsrdw0p911_zyhybrid0p911"
 ; RV64I-ZYHYBRID-ZYLG: .attribute 5, "rv64i2p1_zyhybrid0p911_zylg0p911"
 ; RV64ZIBI: .attribute 5, "rv64i2p1_zibi1p0"
 ; RV64ZVQWBDOTA8I: .attribute 5, "rv64i2p1_zicsr2p0_zve32x1p0_zvl32b1p0_zvqwbdota8i0p2"
