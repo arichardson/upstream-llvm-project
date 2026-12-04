@@ -525,6 +525,9 @@ enum : unsigned {
   EF_RISCV_FLOAT_ABI_QUAD = 0x0006,
   EF_RISCV_RVE = 0x0008,
   EF_RISCV_TSO = 0x0010,
+  // 0x0020 is reserved for EF_RISCV_RV64ILP32.
+  // Draft CHERI RISC-V ELF psABI:
+  EF_RISCV_RVY = 0x0040,
 };
 
 // ELF Relocation types for RISC-V

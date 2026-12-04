@@ -121,6 +121,8 @@ void RISCVTargetELFStreamer::finish() {
 
   if (RISCVABI::isRVE(ABI))
     EFlags |= ELF::EF_RISCV_RVE;
+  if (RISCVABI::isPurecap(ABI) && ABI != RISCVABI::ABI::CHERIOT)
+    EFlags |= ELF::EF_RISCV_RVY;
 
   if (RISCVABI::isSoftFP(ABI))
     EFlags |= ELF::EF_RISCV_FLOAT_ABI_SOFT;
