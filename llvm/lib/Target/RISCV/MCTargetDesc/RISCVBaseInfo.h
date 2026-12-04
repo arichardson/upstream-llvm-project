@@ -700,7 +700,8 @@ struct SysReg {
     // No required feature associated with the system register.
     if (FeaturesRequired.none())
       return true;
-    return (FeaturesRequired & ActiveFeatures) == FeaturesRequired;
+    // Any listed feature enables the system register (OR semantics).
+    return (FeaturesRequired & ActiveFeatures).any();
   }
 };
 

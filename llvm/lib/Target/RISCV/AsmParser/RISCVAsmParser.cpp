@@ -2075,21 +2075,24 @@ ParseStatus RISCVAsmParser::parseCSRSystemRegister(OperandVector &Operands) {
       const auto &FeatureBits = getSTI().getFeatureBits();
       const auto &AllFeatures = getSTI().getAllProcessorFeatures();
       if (!SysReg->haveRequiredFeatures(FeatureBits)) {
-        const auto *Feature =
-            llvm::find_if(AllFeatures, [&](const auto &Feature) {
-              return SysReg->FeaturesRequired[Feature.Value];
-            });
+        SmallVector<StringRef, 2> ReqFeatures;
+        for (const auto &Feature : AllFeatures)
+          if (SysReg->FeaturesRequired[Feature.Value])
+            ReqFeatures.push_back(Feature.key());
         std::string ErrorMsg =
             std::string("system register '") +
             std::string(RISCVSysReg::getSysRegStr(SysReg->Name)) + "' ";
         if (SysReg->IsRV32Only && FeatureBits[RISCV::Feature64Bit]) {
           ErrorMsg += "is RV32 only";
-          if (Feature != std::end(AllFeatures))
+          if (!ReqFeatures.empty())
             ErrorMsg += " and ";
         }
-        if (Feature != std::end(AllFeatures)) {
-          ErrorMsg +=
-              "requires '" + std::string(Feature->key()) + "' to be enabled";
+        if (!ReqFeatures.empty()) {
+          ErrorMsg += "requires ";
+          ListSeparator LS(" or ");
+          for (StringRef F : ReqFeatures)
+            ErrorMsg += (Twine(LS) + "'" + F + "'").str();
+          ErrorMsg += " to be enabled";
         }
 
         return Error(S, ErrorMsg);
