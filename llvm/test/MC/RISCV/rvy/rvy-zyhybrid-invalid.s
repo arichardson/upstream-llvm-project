@@ -7,22 +7,38 @@ yadd f0, a0, a0 // expected-error:6 {{register must be a GPR}}
 
 /// Capability pointer mode disables Zcd on RV64 and Zcf on RV32 (Zcd remains
 /// valid on RV32Y). Both are restored in RVI compatibility mode.
+/// Mode-dependent CSRs (such as sepc) are XLEN in RVI compatibility mode and
+/// YLEN in capability pointer mode, while ddc is always YLEN.
 c.fld fa0, 0(a0)
 .ifndef RV64
 c.flw fa0, 0(a0)
 .endif
+csrw ddc, null
+csrw sepc, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:12 {{register must be a GPR}}
+// expected-note@-3:6 {{operand must be a YLEN system register}}
+// expected-note@-4:12 {{immediate must be an integer in the range [0, 31]}}
 
 ymodeswy
 c.fld fa0, 0(a0) // rv64-error:1 {{instruction requires the following: 'C' (Compressed Instructions) and 'D' (Double-Precision Floating-Point) or 'Zcd' (Compressed Double-Precision Floating-Point Instructions)}}
 .ifndef RV64
 c.flw fa0, 0(a0) // rv32-error:1 {{instruction requires the following: 'C' (Compressed Instructions) and 'F' (Single-Precision Floating-Point) or 'Zcf' (Compressed Single-Precision Floating-Point Instructions)}}
 .endif
+csrw ddc, null
+csrw sepc, null
 
 ymodeswi
 c.fld fa0, 0(a0)
 .ifndef RV64
 c.flw fa0, 0(a0)
 .endif
+csrw ddc, null
+csrw sepc, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:12 {{register must be a GPR}}
+// expected-note@-3:6 {{operand must be a YLEN system register}}
+// expected-note@-4:12 {{immediate must be an integer in the range [0, 31]}}
 
 /// Without C, Zce, or Zcy, Zcmp/Zcmt remain valid in capability pointer mode on
 /// both RV32Y and RV64Y (and Zclsd remains valid on RV32Y), while c.ly requires

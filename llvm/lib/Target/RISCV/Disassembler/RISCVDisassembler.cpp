@@ -507,6 +507,17 @@ static DecodeStatus decodeMvsa01Rs2Operand(MCInst &Inst, uint32_t RegNo,
   return MCDisassembler::Success;
 }
 
+static DecodeStatus decodeYCSRSystemRegister(MCInst &Inst, uint64_t Imm,
+                                             int64_t Address,
+                                             const MCDisassembler *Decoder) {
+  assert(isUInt<12>(Imm) && "Invalid immediate");
+  if (!RISCVSysReg::isYLENCSR(Imm,
+                              Decoder->getSubtargetInfo().getFeatureBits()))
+    return MCDisassembler::Fail;
+  Inst.addOperand(MCOperand::createImm(Imm));
+  return MCDisassembler::Success;
+}
+
 #include "RISCVGenDisassemblerTables.inc"
 
 namespace {
@@ -596,6 +607,12 @@ static constexpr DecoderListEntry DecoderList32[]{
     {DecoderTableXSMT32, XSMTGroup, "SpacemiT extensions"},
     {DecoderTableXAIF32, XAIFGroup, "AI Foundry extensions"},
     // Standard Extensions
+    // Must precede DecoderTable32: standard CSR instructions match any 12-bit
+    // CSR encoding unconditionally, whereas DecoderTableRVYCSR32 uses
+    // decodeYCSRSystemRegister and falls through for XLEN CSRs.
+    {DecoderTableRVYCSR32,
+     {RISCV::FeatureStdExtY, RISCV::FeatureStdExtZyhybrid},
+     "RVY YLEN CSR instructions"},
     {DecoderTable32, {}, "standard 32-bit instructions"},
     {DecoderTableRV32Only32, {}, "RV32-only standard 32-bit instructions"},
     {DecoderTableZfinx32, {}, "Zfinx (Float in Integer)"},

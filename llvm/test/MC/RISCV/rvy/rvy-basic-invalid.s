@@ -40,3 +40,39 @@ yaddi f0, a0, 0 // expected-error:7 {{register must be a GPR}}
 lr.y a0, (a1) // expected-error:1 {{instruction requires the following: 'Zalrsc' (Load-Reserved/Store-Conditional)}}
 sc.y a0, a1, (a2) // expected-error:1 {{instruction requires the following: 'Zalrsc' (Load-Reserved/Store-Conditional)}}
 amoswap.y a0, a1, (a2) // expected-error:1 {{instruction requires the following: 'Zaamo' (Atomic Memory Operations)}}
+
+/// The 'null' register alias is only accepted for YGPR operands of YLEN CSR
+/// instructions, not for XLEN CSRs or the integer bitmask operand of csrrs/csrrc.
+csrrw null, mstatus, a0
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:7 {{register must be a GPR}}
+// expected-note@-3:13 {{operand must be a YLEN system register}}
+csrrw a0, mstatus, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:20 {{register must be a GPR}}
+// expected-note@-3:11 {{operand must be a YLEN system register}}
+// expected-note@-4:20 {{immediate must be an integer in the range [0, 31]}}
+csrw mstatus, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:15 {{register must be a GPR}}
+// expected-note@-3:6 {{operand must be a YLEN system register}}
+// expected-note@-4:15 {{immediate must be an integer in the range [0, 31]}}
+csrrs null, drootcsel, zero
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:7 {{register must be a GPR}}
+// expected-note@-3:13 {{operand must be a YLEN system register}}
+csrrs a0, utidc, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:18 {{register must be a GPR}}
+// expected-note@-3:18 {{immediate must be an integer in the range [0, 31]}}
+csrrc a0, utidc, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:18 {{register must be a GPR}}
+// expected-note@-3:18 {{immediate must be an integer in the range [0, 31]}}
+
+/// Numeric 0x03f (ddc) is only a YLEN CSR when Zyhybrid is enabled.
+csrw 0x03f, null
+// expected-error@-1:1 {{invalid instruction, any one of the following would fix this:}}
+// expected-note@-2:13 {{register must be a GPR}}
+// expected-note@-3:6 {{operand must be a YLEN system register}}
+// expected-note@-4:13 {{immediate must be an integer in the range [0, 31]}}

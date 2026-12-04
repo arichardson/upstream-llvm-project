@@ -1,0 +1,65 @@
+## Use --show-inst to verify that DecoderTableRVYCSR32 selects CSRR*_Y with
+## YGPR operands for YLEN CSRs and CSRR* with GPR operands for XLEN CSRs.
+# RUN: llvm-mc --disassemble --triple=riscv32 --mattr=+experimental-y --riscv-no-aliases --show-inst %s \
+# RUN:   | FileCheck --check-prefixes=CHECK,CHECK-Y %s
+# RUN: llvm-mc --disassemble --triple=riscv64 --mattr=+experimental-y --riscv-no-aliases --show-inst %s \
+# RUN:   | FileCheck --check-prefixes=CHECK,CHECK-Y %s
+# RUN: llvm-mc --disassemble --triple=riscv32 --mattr=+experimental-zyhybrid --riscv-no-aliases --show-inst %s \
+# RUN:   | FileCheck --check-prefixes=CHECK,CHECK-HYBRID %s
+# RUN: llvm-mc --disassemble --triple=riscv64 --mattr=+experimental-zyhybrid --riscv-no-aliases --show-inst %s \
+# RUN:   | FileCheck --check-prefixes=CHECK,CHECK-HYBRID %s
+
+## utidc (0x07f) is always YLEN in both RVY capability mode and Zyhybrid RVI mode.
+[0x73,0x95,0xf5,0x07]
+# CHECK: csrrw a0, utidc, a1
+# CHECK-SAME: # <MCInst #[[#]] CSRRW_Y{{$}}
+# CHECK-NEXT: #  <MCOperand Reg:X10_Y>
+# CHECK-NEXT: #  <MCOperand Imm:127>
+# CHECK-NEXT: #  <MCOperand Reg:X11_Y>>
+
+[0x73,0x23,0xf0,0x07]
+# CHECK: csrrs t1, utidc, zero
+# CHECK-SAME: # <MCInst #[[#]] CSRRS_Y{{$}}
+# CHECK-NEXT: #  <MCOperand Reg:X6_Y>
+# CHECK-NEXT: #  <MCOperand Imm:127>
+# CHECK-NEXT: #  <MCOperand Reg:X0>>
+
+[0x73,0x55,0xf0,0x07]
+# CHECK: csrrwi a0, utidc, 0
+# CHECK-SAME: # <MCInst #[[#]] CSRRWI_Y{{$}}
+# CHECK-NEXT: #  <MCOperand Reg:X10_Y>
+# CHECK-NEXT: #  <MCOperand Imm:127>
+# CHECK-NEXT: #  <MCOperand Imm:0>>
+
+## ddc (0x03f) is always YLEN when Zyhybrid is enabled, but not under plain Y.
+[0x73,0x95,0xf5,0x03]
+# CHECK-Y: csrrw a0, 63, a1
+# CHECK-Y-SAME: # <MCInst #[[#]] CSRRW{{$}}
+# CHECK-Y-NEXT: #  <MCOperand Reg:X10>
+# CHECK-Y-NEXT: #  <MCOperand Imm:63>
+# CHECK-Y-NEXT: #  <MCOperand Reg:X11>>
+# CHECK-HYBRID: csrrw a0, ddc, a1
+# CHECK-HYBRID-SAME: # <MCInst #[[#]] CSRRW_Y{{$}}
+# CHECK-HYBRID-NEXT: #  <MCOperand Reg:X10_Y>
+# CHECK-HYBRID-NEXT: #  <MCOperand Imm:63>
+# CHECK-HYBRID-NEXT: #  <MCOperand Reg:X11_Y>>
+
+## sepc (0x141) is widened to YLEN in capability mode, XLEN in Zyhybrid RVI mode.
+[0x73,0x95,0x15,0x14]
+# CHECK: csrrw a0, sepc, a1
+# CHECK-Y-SAME: # <MCInst #[[#]] CSRRW_Y{{$}}
+# CHECK-Y-NEXT: #  <MCOperand Reg:X10_Y>
+# CHECK-Y-NEXT: #  <MCOperand Imm:321>
+# CHECK-Y-NEXT: #  <MCOperand Reg:X11_Y>>
+# CHECK-HYBRID-SAME: # <MCInst #[[#]] CSRRW{{$}}
+# CHECK-HYBRID-NEXT: #  <MCOperand Reg:X10>
+# CHECK-HYBRID-NEXT: #  <MCOperand Imm:321>
+# CHECK-HYBRID-NEXT: #  <MCOperand Reg:X11>>
+
+## mstatus (0x300) is always XLEN in both modes.
+[0x73,0x95,0x05,0x30]
+# CHECK: csrrw a0, mstatus, a1
+# CHECK-SAME: # <MCInst #[[#]] CSRRW{{$}}
+# CHECK-NEXT: #  <MCOperand Reg:X10>
+# CHECK-NEXT: #  <MCOperand Imm:768>
+# CHECK-NEXT: #  <MCOperand Reg:X11>>

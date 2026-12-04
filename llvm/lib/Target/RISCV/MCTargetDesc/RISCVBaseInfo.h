@@ -692,6 +692,8 @@ struct SysReg {
   bool IsRV32Only;
   bool IsAltName;
   bool IsDeprecatedName;
+  bool IsAlwaysYLEN;
+  bool IsWidenedToYLEN;
 
   bool haveRequiredFeatures(const FeatureBitset &ActiveFeatures) const {
     // Not in 32-bit mode.
@@ -703,11 +705,26 @@ struct SysReg {
     // Any listed feature enables the system register (OR semantics).
     return (FeaturesRequired & ActiveFeatures).any();
   }
+
+  bool isYLEN(const FeatureBitset &ActiveFeatures) const {
+    return IsAlwaysYLEN ||
+           (IsWidenedToYLEN && ActiveFeatures[RISCV::FeatureStdExtY]);
+  }
 };
 
 #define GET_SysRegEncodings_DECL
 #define GET_SysRegsList_DECL
 #include "RISCVGenSearchableTables.inc"
+
+inline bool isYLENCSR(unsigned Encoding, const FeatureBitset &ActiveFeatures) {
+  for (const auto &Reg : lookupSysRegByEncoding(Encoding)) {
+    if (Reg.IsAltName || Reg.IsDeprecatedName)
+      continue;
+    if (Reg.haveRequiredFeatures(ActiveFeatures))
+      return Reg.isYLEN(ActiveFeatures);
+  }
+  return false;
+}
 } // end namespace RISCVSysReg
 
 namespace RISCVInsnOpcode {
